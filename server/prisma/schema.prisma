@@ -1,0 +1,247 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id             String   @id @default(uuid())
+  email          String   @unique
+  password       String
+  firstName      String?
+  lastName       String?
+  name           String?  // Deprecated, keeping for backward compatibility
+  profilePicture String?
+  role           Role     @default(CUSTOMER)
+  resetToken       String?
+  resetTokenExpiry DateTime?
+  deletionToken       String?
+  deletionTokenExpiry DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  
+  addresses     Address[]
+  orders        Order[]
+  reviews       Review[]
+  wishlistItems WishlistItem[]
+  cart          Cart?
+}
+
+model Address {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  street    String
+  city      String
+  state     String
+  zip       String
+  country   String
+  latitude  Float?
+  longitude Float?
+  isDefault Boolean  @default(false)
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+// Placeholder for future models to avoid validation errors if referenced
+model Product {
+  id                String   @id @default(uuid())
+  name              String
+  description       String
+  price             Float
+  categoryId        String
+  category          Category @relation(fields: [categoryId], references: [id])
+  stock             Int      @default(0)
+  rating            Float?   // Average rating calculated from reviews
+  reviewCount       Int      @default(0)
+  featured          Boolean  @default(false)
+  lowStockThreshold Int      @default(5)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  images        ProductImage[]
+  variants      ProductVariant[]
+  orderItems    OrderItem[]
+  reviews       Review[]
+  wishlistItems WishlistItem[]
+  discountId        String?
+  discount          Discount? @relation(fields: [discountId], references: [id])
+  cartItems         CartItem[]
+  
+
+  @@index([categoryId])
+  @@index([featured])
+  @@index([createdAt])
+  @@index([price])
+  @@index([name])
+}
+
+model Discount {
+  id          String   @id @default(uuid())
+  code        String   @unique // Unique identifier/name for the discount
+  description String?
+  type        DiscountType
+  value       Float    // Percentage (0-100) or Fixed Amount
+  startDate   DateTime
+  endDate     DateTime
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products    Product[]
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+model Category {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  products  Product[]
+}
+
+model ProductImage {
+  id        String   @id @default(uuid())
+  url       String
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model ProductVariant {
+  id         String   @id @default(uuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attributes Json     // Flexible attributes: {"Size": "M", "Color": "Red", etc.}
+  price      Float    // Variant-specific pricing
+  stock      Int      @default(0)
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  rating    Int
+  comment   String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  createdAt DateTime @default(now())
+  
+  @@index([productId])
+  @@index([userId])
+}
+
+// Order models
+model Order {
+  id              String      @id @default(uuid())
+  userId          String?
+  user            User?       @relation(fields: [userId], references: [id])
+  total           Float
+  status          String      @default("PENDING") // PENDING, PROCESSING, SHIPPED, DELIVERED, CANCELLED, RETURN_REQUESTED, RETURNED
+  paymentStatus   String      @default("PENDING") // PENDING, PAID, FAILED, REFUNDED
+  paymentMethod   String      @default("COD") // COD, KHALTI, ESEWA
+  shippingAddress Json?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  
+  items     OrderItem[]
+  timeline  OrderTimeline[]
+  payments  Payment[]
+  returns   ReturnRequest[]
+  
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([userId, status])
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id])
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  price     Float
+}
+
+model OrderTimeline {
+  id        String   @id @default(uuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  status    String
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+model Payment {
+  id             String   @id @default(uuid())
+  orderId        String
+  order          Order    @relation(fields: [orderId], references: [id])
+  provider       String   // KHALTI, ESEWA, FONEPAY, COD
+  transactionId  String?  // The main ID returned by gateway (e.g. refId)
+  pidx           String?  // Specific to Khalti/Tonepay if needed
+  amount         Float
+  status         String   // PENDING, COMPLETED, FAILED, REFUNDED
+  gatewayResponse Json?   // Store full raw response for debugging/auditing
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model ReturnRequest {
+  id           String   @id @default(uuid())
+  orderId      String
+  order        Order    @relation(fields: [orderId], references: [id])
+  reason       String
+  status       String   @default("PENDING") // PENDING, APPROVED, REJECTED, COMPLETED
+  refundAmount Float?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// Wishlist model
+model WishlistItem {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+  @@index([userId])
+}
+
+// Cart models
+model Cart {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  items CartItem[]
+}
+
+model CartItem {
+  id        String  @id @default(uuid())
+  cartId    String
+  cart      Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  variantId String? // Optional: if user selected a specific variant
+  quantity  Int     @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([cartId, productId, variantId])
+  @@index([cartId])
+}

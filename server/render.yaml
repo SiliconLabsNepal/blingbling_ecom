@@ -1,0 +1,28 @@
+
+services:
+  - type: web
+    name: blingbling-api
+    runtime: node
+    repo: https://github.com/gitsubas/blingblingstore
+    rootDir: server
+    buildCommand: npm install --include=dev && npm run build && npx prisma migrate deploy && npx prisma generate
+    startCommand: npm start
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FRONTEND_URL
+        value: https://blingblingstore.vercel.app  # Production frontend URL
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: products
+    autoDeploy: true

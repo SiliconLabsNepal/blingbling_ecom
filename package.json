@@ -1,0 +1,9 @@
+{
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  },
+
+  "prisma": {
+  "seed": "tsx prisma/seed.ts"
+}
+}
