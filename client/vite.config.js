@@ -35,6 +35,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Never intercept /api/* navigations with cached index.html
+        navigateFallbackDenylist: [/^\/api\//],
         // Cache static assets (JS, CSS, fonts)
         runtimeCaching: [
           {
