@@ -15,13 +15,17 @@ import paymentRoutes from './modules/payment/payment.routes';
 
 const app = express();
 
-// CORS configuration - allow both production and local development
+// CORS configuration - allow production, Vercel preview/prod URLs, and local development
+const normalizeOrigin = (url?: string) => url?.replace(/\/+$/, '');
 const allowedOrigins = [
-    process.env.FRONTEND_URL || 'https://blingblingstore.vercel.app',
+    normalizeOrigin(process.env.FRONTEND_URL) || 'https://blingblingstore.vercel.app',
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined,
+    'https://blingbling-store.vercel.app',
     'http://localhost:5173', // Vite dev server
     'http://localhost:4173', // Vite preview server
     'http://localhost:3000',
-];
+].filter(Boolean) as string[];
 
 app.use(cors({
     origin: (origin, callback) => {
@@ -159,10 +163,7 @@ app.use('/api', apiRouter);
 
 // Error handling middleware
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-    // Log detailed errors in development
-    if (process.env.NODE_ENV !== 'production') {
-        console.error('Error:', err);
-    }
+    console.error('Error:', err?.message || err);
 
     // Handle CSRF errors specifically
     if (err.code === 'EBADCSRFTOKEN') {
