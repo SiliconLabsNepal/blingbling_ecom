@@ -77,10 +77,49 @@ app.use(hpp());
 // Sanitize inputs (XSS)
 app.use(xssSanitizer);
 
-// CSRF Token Endpoint (Must be before global CSRF protection if protection covers GET, but usually it doesn't)
-app.get('/api/csrf-token', (req, res) => {
-    // generateToken(req, res) might be needed, but check signature. 
-    // Usually generateToken returns the token string.
+// // CSRF Token Endpoint (Must be before global CSRF protection if protection covers GET, but usually it doesn't)
+// app.get('/api/csrf-token', (req, res) => {
+//     // generateToken(req, res) might be needed, but check signature. 
+//     // Usually generateToken returns the token string.
+//     try {
+//         const token = generateCsrfToken(req, res);
+//         res.json({ csrfToken: token });
+//     } catch (err) {
+//         res.status(500).json({ error: 'CSRF Token Generation Error' });
+//     }
+// });
+
+// // Apply CSRF Protection to all state-changing methods
+// // Exclude public auth endpoints that don't need session-based CSRF protection
+// app.use((req, res, next) => {
+//     const excludedPaths = ['/auth/login', '/auth/register'];
+//     if (excludedPaths.includes(req.path)) {
+//         return next();
+//     }
+//     doubleCsrfProtection(req, res, next);
+// });
+
+// app.use(express.json());
+
+// // Health check endpoint
+// app.get('/health', (req, res) => {
+//     res.json({ status: 'ok', message: 'Server is running' });
+// });
+
+// // Routes
+// app.use('/auth', authRoutes);
+// app.use('/admin', adminRoutes);
+// app.use('/products', productRoutes);
+// app.use('/orders', orderRoutes);
+// app.use('/wishlist', wishlistRoutes);
+// app.use('/cart', cartRoutes);
+// app.use('/discounts', discountRoutes);
+// app.use('/payment', paymentRoutes);
+
+const apiRouter = express.Router();
+
+// CSRF Token Endpoint -> becomes /api/csrf-token
+apiRouter.get('/csrf-token', (req, res) => {
     try {
         const token = generateCsrfToken(req, res);
         res.json({ csrfToken: token });
@@ -89,9 +128,8 @@ app.get('/api/csrf-token', (req, res) => {
     }
 });
 
-// Apply CSRF Protection to all state-changing methods
-// Exclude public auth endpoints that don't need session-based CSRF protection
-app.use((req, res, next) => {
+// Exclude login & register from CSRF (req.path inside apiRouter is still /auth/login)
+apiRouter.use((req, res, next) => {
     const excludedPaths = ['/auth/login', '/auth/register'];
     if (excludedPaths.includes(req.path)) {
         return next();
@@ -99,22 +137,25 @@ app.use((req, res, next) => {
     doubleCsrfProtection(req, res, next);
 });
 
-app.use(express.json());
+apiRouter.use(express.json());
 
-// Health check endpoint
-app.get('/health', (req, res) => {
+// Health check -> becomes /api/health
+apiRouter.get('/health', (req, res) => {
     res.json({ status: 'ok', message: 'Server is running' });
 });
 
-// Routes
-app.use('/auth', authRoutes);
-app.use('/admin', adminRoutes);
-app.use('/products', productRoutes);
-app.use('/orders', orderRoutes);
-app.use('/wishlist', wishlistRoutes);
-app.use('/cart', cartRoutes);
-app.use('/discounts', discountRoutes);
-app.use('/payment', paymentRoutes);
+// All API routes -> /api/auth, /api/products, /api/cart, etc.
+apiRouter.use('/auth', authRoutes);
+apiRouter.use('/admin', adminRoutes);
+apiRouter.use('/products', productRoutes);
+apiRouter.use('/orders', orderRoutes);
+apiRouter.use('/wishlist', wishlistRoutes);
+apiRouter.use('/cart', cartRoutes);
+apiRouter.use('/discounts', discountRoutes);
+apiRouter.use('/payment', paymentRoutes);
+
+app.use('/api', apiRouter);
+
 
 // Error handling middleware
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {

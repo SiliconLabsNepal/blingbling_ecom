@@ -37,7 +37,7 @@ const isProduction = (req?: Request) => {
 const getCookieConfig = (req?: Request) => ({
     httpOnly: true,
     secure: isProduction(req),
-    sameSite: isProduction(req) ? ('none' as const) : ('lax' as const),
+    sameSite: 'lax' as const,
     path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
 });

@@ -1,11 +1,15 @@
 {
-    "buildCommand": "cd client && npm install && npm run build",
+    "installCommand": "cd client && npm install --include=dev && cd ../server && npm install --include=dev && npx prisma generate",
+    "buildCommand": "cd client && npm run build",
     "outputDirectory": "client/dist",
-    "installCommand": "cd client && npm install",
     "framework": "vite",
     "rewrites": [
         {
-            "source": "/((?!assets|favicon.ico|manifest.json).*)",
+            "source": "/api/(.*)",
+            "destination": "/api/index.ts"
+        },
+        {
+            "source": "/((?!api|assets|favicon.ico|manifest.json|manifest.webmanifest|sw.js|registerSW.js|workbox-).*)",
             "destination": "/index.html"
         }
     ]
